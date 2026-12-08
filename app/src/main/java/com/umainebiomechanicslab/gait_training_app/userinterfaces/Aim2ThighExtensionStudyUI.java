@@ -5,6 +5,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -44,12 +45,16 @@ public class Aim2ThighExtensionStudyUI extends UserInterfaceWithRecordingIMU {
 
     private String trialName;
     private final LoadingWindowUI loadingWindowUI;
+    private final FileManager fileManager;
 
     public Aim2ThighExtensionStudyUI(Activity activity, int pageID, LogPopupWindowUI logPopupWindowUI, FileManager fileManager, LoadingWindowUI loadingWindowUI) {
         
         super(activity, pageID);
 
         this.loadingWindowUI = loadingWindowUI;
+
+        //Store the FileManager so it can be used outside the constructor (e.g. auto-upload)
+        this.fileManager = fileManager;
 
         //Initialize IMUsAngleOffsetInitialized
         IMUsAngleOffsetInitialized = false;
@@ -727,6 +732,9 @@ public class Aim2ThighExtensionStudyUI extends UserInterfaceWithRecordingIMU {
                 //Only start a trial if all IMUs are initialized and there is a valid subject entered
                 if(IMUsAngleOffsetInitialized && validSubjectEntered){
 
+                    //Clear the on-screen gait outputs so this trial starts fresh (Target Angle kept)
+                    resetTrialOutputs();
+
                     //Start the current trial
                     imuManager.startTrial(trialName);
 
@@ -776,6 +784,11 @@ public class Aim2ThighExtensionStudyUI extends UserInterfaceWithRecordingIMU {
         //Set the behavior for the exportRecordedIMUDataButton
         exportRecordedDataButton.setOnClickListener(view -> {
 
+            //Keep the screen on during export. Exporting can take longer than Samsung's max
+            //screen timeout (10 min); if the screen sleeps mid-export the app is throttled and
+            //the export stalls. Released once export completes (see onRecordingExportComplete).
+            keepScreenOn();
+
             //Start with export of the Left Arm Data
             imuManager.startRecordingExport("Left Arm IMU");
 
@@ -803,6 +816,9 @@ public class Aim2ThighExtensionStudyUI extends UserInterfaceWithRecordingIMU {
                 errorMessagePopUp("ERROR: IMUs are connected. Disconnect IMUs before going back.");
             }
             else{
+                //Safety fallback: clear keep-screen-on in case we leave the page mid-export
+                //(normally it is already cleared when export completes).
+                allowScreenToTurnOff();
                 userInterfaceForBackButton.showPage();
             }
 
@@ -1002,6 +1018,33 @@ public class Aim2ThighExtensionStudyUI extends UserInterfaceWithRecordingIMU {
 
     }
 
+    /*
+     * Clear the per-trial gait output fields on screen so each trial starts fresh. Called at the
+     * start of every trial. Target Angle is intentionally NOT cleared - it is computed after the
+     * baseline and must stay fixed for the rest of the session.
+     */
+    public void resetTrialOutputs(){
+        //Last-stride PTE (thigh)
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_LeftThighLastPeak, "0");
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_RightThighLastPeak, "0");
+        //Stride length (foot)
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_LeftThighLastStrideLength, "0");
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_RightThighLastStrideLength, "0");
+        //Walking speed (foot)
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_LeftThighLastSpeed, "0");
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_RightThighLastSpeed, "0");
+        //Cadence (foot)
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_LeftThighLastCadence, "0");
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_RightThighLastCadence, "0");
+        //PTE cycle count (thigh)
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_LeftThighCycle, "0");
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_RightThighCycle, "0");
+        //Heel-strike cycle count (foot)
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_LeftFootCycle, "0");
+        updateTextViewText(R.id.aim2_thigh_extension_study_trial_page_RightFootCycle, "0");
+        //NOTE: Target Angle is intentionally left unchanged.
+    }
+
     @Override
     public void onScanComplete(boolean success) {
 
@@ -1145,5 +1188,39 @@ public class Aim2ThighExtensionStudyUI extends UserInterfaceWithRecordingIMU {
     @Override
     public void onRecordingExportComplete() {
 
+        /*
+         * Export of all recorded data has finished. Exporting is the long, screen-timeout-
+         * sensitive step, so release the keep-screen-on flag now. Then automatically start the
+         * cloud upload so the operator doesn't have to press Upload manually.
+         * onRecordingExportComplete is called from a background (Movella callback) thread, so hop
+         * to the UI thread before touching the upload/loading UI.
+         */
+        allowScreenToTurnOff();
+
+        activity.runOnUiThread(() -> {
+            if (fileManager.isUserSignedIn()) {
+                textPopUp("Export complete. Uploading data to cloud...");
+                fileManager.uploadFilesToFirebaseCloudStorage(this);
+            } else {
+                textPopUp("Export complete. Please sign in with Google, then press Upload.");
+                fileManager.signIn();
+            }
+        });
+
+    }
+
+    /*
+     * Keep the device screen on for long-running operations like exporting recorded data. Uses
+     * FLAG_KEEP_SCREEN_ON, which needs no permission and is dropped when the app is backgrounded.
+     */
+    private void keepScreenOn() {
+        activity.runOnUiThread(() ->
+                activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+    }
+
+    //Allow the screen to time out normally again once the long operation is done / page left.
+    private void allowScreenToTurnOff() {
+        activity.runOnUiThread(() ->
+                activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
     }
 }
