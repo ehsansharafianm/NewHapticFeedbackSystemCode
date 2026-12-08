@@ -18,6 +18,7 @@
     <string name="ThighExtensionStudyButtonText">Thigh Extension Study</string>
     <string name="OptimizedThighExtensionStudyButtonText">Optimized Thigh Extension Study</string>
     <string name="Aim2ThighExtensionStudyButtonText">Aim 2 Thigh Extension Study</string>
+    <string name="ParkinsonStudyButtonText">Parkinson Study</string>
     <string name="WalkingClassificationStudyButtonText">Walking Classification Study</string>
     <string name="ArmCuingStudyButtonText">Arm Cuing Study</string>
     <string name="ArmAngleStudyButtonText">Arm Angle Study</string>
@@ -110,6 +111,7 @@
 
     <!-- Aim 2 Thigh Extension Study Page Strings -->
     <string name="Aim2ThighExtensionStudyPageTitle">Aim 2 Thigh Extension Study</string>
+    <string name="ParkinsonThighExtensionStudyPageTitle">Parkinson Study</string>
     <string name="SessionNumber">Session #:</string>"
     <string name="EnterSessionAutofill">Enter Session Number</string>
     <string name="EnterSessionNumberHint">Session #</string>
@@ -232,6 +234,37 @@
     </string-array>
 
     <string-array name="Aim2ThighExtensionStudyRetentionSessionTrialTypes">
+        <item>Testing</item>
+        <item>Baseline Normal</item>
+        <item>Fast</item>
+        <item>Retention</item>
+        <item>Cooldown</item>
+    </string-array>
+
+    <!-- Parkinson Study trial-type arrays (same structure as Aim 2) -->
+    <string-array name="ParkinsonThighExtensionStudyFirstSessionTrialTypes">
+        <item>Testing</item>
+        <item>Baseline Normal</item>
+        <item>Fast</item>
+        <item>Error Feedback Familiarization</item>
+        <item>Error Feedback</item>
+        <item>Error Feedback 1</item>
+        <item>Error Feedback 2</item>
+        <item>Error Feedback 3</item>
+        <item>Cooldown</item>
+    </string-array>
+
+    <string-array name="ParkinsonThighExtensionStudyTrainingSessionsTrialTypes">
+        <item>Testing</item>
+        <item>Baseline Normal</item>
+        <item>Error Feedback</item>
+        <item>Error Feedback 1</item>
+        <item>Error Feedback 2</item>
+        <item>Error Feedback 3</item>
+        <item>Cooldown</item>
+    </string-array>
+
+    <string-array name="ParkinsonThighExtensionStudyRetentionSessionTrialTypes">
         <item>Testing</item>
         <item>Baseline Normal</item>
         <item>Fast</item>
