@@ -5,6 +5,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -44,12 +45,16 @@ public class ParkinsonThighExtensionStudyUI extends UserInterfaceWithRecordingIM
 
     private String trialName;
     private final LoadingWindowUI loadingWindowUI;
+    private final FileManager fileManager;
 
     public ParkinsonThighExtensionStudyUI(Activity activity, int pageID, LogPopupWindowUI logPopupWindowUI, FileManager fileManager, LoadingWindowUI loadingWindowUI) {
-        
+
         super(activity, pageID);
 
         this.loadingWindowUI = loadingWindowUI;
+
+        //Store the FileManager so it can be used outside the constructor (e.g. auto-upload)
+        this.fileManager = fileManager;
 
         //Initialize IMUsAngleOffsetInitialized
         IMUsAngleOffsetInitialized = false;
@@ -779,6 +784,11 @@ public class ParkinsonThighExtensionStudyUI extends UserInterfaceWithRecordingIM
         //Set the behavior for the exportRecordedIMUDataButton
         exportRecordedDataButton.setOnClickListener(view -> {
 
+            //Keep the screen on during export. Exporting can take longer than Samsung's max
+            //screen timeout (10 min); if the screen sleeps mid-export the app is throttled and
+            //the export stalls. Released once export completes (see onRecordingExportComplete).
+            keepScreenOn();
+
             //Start with export of the Left Arm Data
             imuManager.startRecordingExport("Left Arm IMU");
 
@@ -806,6 +816,9 @@ public class ParkinsonThighExtensionStudyUI extends UserInterfaceWithRecordingIM
                 errorMessagePopUp("ERROR: IMUs are connected. Disconnect IMUs before going back.");
             }
             else{
+                //Safety fallback: clear keep-screen-on in case we leave the page mid-export
+                //(normally it is already cleared when export completes).
+                allowScreenToTurnOff();
                 userInterfaceForBackButton.showPage();
             }
 
@@ -1175,5 +1188,39 @@ public class ParkinsonThighExtensionStudyUI extends UserInterfaceWithRecordingIM
     @Override
     public void onRecordingExportComplete() {
 
+        /*
+         * Export of all recorded data has finished. Exporting is the long, screen-timeout-
+         * sensitive step, so release the keep-screen-on flag now. Then automatically start the
+         * cloud upload so the operator doesn't have to press Upload manually.
+         * onRecordingExportComplete is called from a background (Movella callback) thread, so hop
+         * to the UI thread before touching the upload/loading UI.
+         */
+        allowScreenToTurnOff();
+
+        activity.runOnUiThread(() -> {
+            if (fileManager.isUserSignedIn()) {
+                textPopUp("Export complete. Uploading data to cloud...");
+                fileManager.uploadFilesToFirebaseCloudStorage(this);
+            } else {
+                textPopUp("Export complete. Please sign in with Google, then press Upload.");
+                fileManager.signIn();
+            }
+        });
+
+    }
+
+    /*
+     * Keep the device screen on for long-running operations like exporting recorded data. Uses
+     * FLAG_KEEP_SCREEN_ON, which needs no permission and is dropped when the app is backgrounded.
+     */
+    private void keepScreenOn() {
+        activity.runOnUiThread(() ->
+                activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+    }
+
+    //Allow the screen to time out normally again once the long operation is done / page left.
+    private void allowScreenToTurnOff() {
+        activity.runOnUiThread(() ->
+                activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
     }
 }
