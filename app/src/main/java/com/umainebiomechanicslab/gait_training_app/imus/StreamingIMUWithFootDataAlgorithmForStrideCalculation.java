@@ -118,6 +118,24 @@ public class StreamingIMUWithFootDataAlgorithmForStrideCalculation extends Strea
         this.trial = trial;
 
         /*
+         * Reset per-trial state so each trial's outputs start fresh. Without this, values carry
+         * over from the previous trial. The important one is last2HeelStrikes: heel-strike
+         * detection is gated on sampleCounter >= last2HeelStrikes[0] + MIN_SAMPLES_BETWEEN_PEAKS,
+         * and sampleCounter restarts at 0 each trial, so a stale (large) last2HeelStrikes[0] from
+         * the previous trial blocks ALL detection until the new trial's sample count climbs back
+         * past it - which is why the foot rows (cadence, stride length, speed, heel-strike count)
+         * appeared frozen at the start of a new trial. Resetting the counters/accumulators also
+         * keeps the step count and averages correct per trial.
+         */
+        stepCounter = 0;
+        trialCadenceSum = 0;
+        trialStrideLengthSum = 0;
+        trialStrideSpeedSum = 0;
+        Arrays.fill(last2HeelStrikes, 0);
+        Arrays.fill(last5Angles, 0);
+        Arrays.fill(last3Samples, null);
+
+        /*
          * After running the startTrial lines of code unique to a Streaming IMU with a data algorithm, run the
          * startTrial lines of code that all Streaming IMUs used (this is inherited from the parent StreamingIMU class
          * */
@@ -221,12 +239,28 @@ public class StreamingIMUWithFootDataAlgorithmForStrideCalculation extends Strea
                         //Update the packet counter to also show the number of steps taken
                         last3Samples[2].setPacketCounter((stepCounter * PACKET_COUNTER_STEP_OFFSET) + sampleCounter - 2);
 
-                        //If we have exceeded the steady-state walking threshold, use that PTE for average PTE calculation
-                        if(stepCounter > NUMBER_OF_CYCLES_UNTIL_STEADY_STATE){
+                        //Record cadence for the per-stride CSV from the 2nd heel strike onward (the
+                        //first stride has no previous heel strike to measure an interval against).
+                        if(stepCounter >= 2){
+                            //trial is null for non-recording modes (e.g. Familiarization); only record then.
+                            if(trial != null){
+                                trial.appendToGaitParameterArrayList(nameOfIMU, "Cadence", mostRecentCadence);
+                            }
 
-                            //Update the sum of all cadences for use in the average cadence calculation later
-                            trialCadenceSum += mostRecentCadence;
-                            trial.appendToGaitParameterArrayList(nameOfIMU, "Cadence", mostRecentCadence);
+                            //Only steady-state strides count toward the trial average (unchanged)
+                            if(stepCounter > NUMBER_OF_CYCLES_UNTIL_STEADY_STATE){
+                                trialCadenceSum += mostRecentCadence;
+                            }
+                        }
+
+                        //Record stride length & speed once at least 4 strides exist. The calculation
+                        //uses three strides (previous/current/next) and must NOT use the very first
+                        //list entry, which is the partial segment recorded before the first heel strike
+                        //(feeding it to the speed calc crashes). Requiring >= 4 means the oldest stride
+                        //used is a real stride. Only steady-state strides are added to the averages.
+                        if(strides.size() >= 4){
+
+                            final boolean countTowardAverage = (stepCounter > NUMBER_OF_CYCLES_UNTIL_STEADY_STATE);
 
                             SpeedCalculationFromFootIMU.calculateSpeed(strides.get(strides.size() - 2), strides.get(strides.size() - 3), strides.get(strides.size() - 1), new SpeedCalculationFromFootIMU.SpeedReturn() {
                                 @Override
@@ -235,16 +269,21 @@ public class StreamingIMUWithFootDataAlgorithmForStrideCalculation extends Strea
                                     double strideLength = strideLengthAndSpeed[0];
                                     double strideSpeed = strideLengthAndSpeed[1];
 
-                                    trial.appendToGaitParameterArrayList(nameOfIMU, "StrideLength", strideLength);
-                                    trial.appendToGaitParameterArrayList(nameOfIMU, "WalkingSpeed", strideSpeed);
+                                    //trial is null for non-recording modes (e.g. Familiarization)
+                                    if(trial != null){
+                                        trial.appendToGaitParameterArrayList(nameOfIMU, "StrideLength", strideLength);
+                                        trial.appendToGaitParameterArrayList(nameOfIMU, "WalkingSpeed", strideSpeed);
+                                    }
 
                                     //Update the User Interface with the most recent stride length and speed
                                     userInterface.updateGaitParameterOutput("StrideLength", nameOfIMU, String.format(Locale.US, "%.3f", strideLength));
                                     userInterface.updateGaitParameterOutput("WalkingSpeed", nameOfIMU, String.format(Locale.US, "%.3f", strideSpeed));
 
-                                    //Update the sum of all stride lengths and speeds for use in the average stride length and speed calculation later
-                                    trialStrideLengthSum += strideLength;
-                                    trialStrideSpeedSum += strideSpeed;
+                                    //Only steady-state strides are added to the average stride length and speed
+                                    if(countTowardAverage){
+                                        trialStrideLengthSum += strideLength;
+                                        trialStrideSpeedSum += strideSpeed;
+                                    }
 
                                 }
                             });
@@ -329,13 +368,19 @@ public class StreamingIMUWithFootDataAlgorithmForStrideCalculation extends Strea
         @Override
         public void run(){
 
-            previousStride.extractDesiredSampleData();
-            strideToBeProcessed.extractDesiredSampleData();
-            nextStride.extractDesiredSampleData();
+            //This runs on a background thread, so any uncaught exception here would crash the whole
+            //app. Guard the calculation so a degenerate/early stride can never take the app down.
+            try {
+                previousStride.extractDesiredSampleData();
+                strideToBeProcessed.extractDesiredSampleData();
+                nextStride.extractDesiredSampleData();
 
-            double[] strideLengthAndSpeed = strideToBeProcessed.getStrideSpeed(previousStride, nextStride);
+                double[] strideLengthAndSpeed = strideToBeProcessed.getStrideSpeed(previousStride, nextStride);
 
-            speedReturn.onSpeedCalculated(strideLengthAndSpeed);
+                speedReturn.onSpeedCalculated(strideLengthAndSpeed);
+            } catch (Exception e) {
+                android.util.Log.e("SpeedCalculationFromFootIMU", "Skipping stride - speed calculation failed", e);
+            }
 
         }
 

@@ -141,7 +141,7 @@
                 android:textSize="20sp"/>
 
             <Button
-                android:id="@+id/experimenter_menu_WalkingClassificationStudy"
+                android:id="@+id/experimenter_menu_ParkinsonStudy"
                 style="?attr/defaultButtonStyle"
                 android:layout_width="180dp"
                 android:layout_height="100dp"
@@ -150,7 +150,7 @@
                 android:layout_marginTop="10dp"
                 android:layout_marginBottom="10dp"
                 android:layout_marginStart="10dp"
-                android:text="@string/WalkingClassificationStudyButtonText"
+                android:text="@string/ParkinsonStudyButtonText"
                 android:textSize="20sp"/>
 
             <Button
@@ -171,7 +171,7 @@
                 style="?attr/defaultButtonStyle"
                 android:layout_width="180dp"
                 android:layout_height="100dp"
-                android:layout_below="@id/experimenter_menu_WalkingClassificationStudy"
+                android:layout_below="@id/experimenter_menu_ParkinsonStudy"
                 android:layout_toEndOf="@id/experimenter_menu_CenterMark"
                 android:layout_marginTop="10dp"
                 android:layout_marginBottom="10dp"
@@ -180,7 +180,7 @@
                 android:textSize="20sp"/>
 
             <Button
-                android:id="@+id/experimenter_menu_ParkinsonStudy"
+                android:id="@+id/experimenter_menu_WalkingClassificationStudy"
                 style="?attr/defaultButtonStyle"
                 android:layout_width="180dp"
                 android:layout_height="100dp"
@@ -189,7 +189,7 @@
                 android:layout_marginTop="10dp"
                 android:layout_marginBottom="10dp"
                 android:layout_marginEnd="10dp"
-                android:text="@string/ParkinsonStudyButtonText"
+                android:text="@string/WalkingClassificationStudyButtonText"
                 android:textSize="20sp"/>
 
         </RelativeLayout>

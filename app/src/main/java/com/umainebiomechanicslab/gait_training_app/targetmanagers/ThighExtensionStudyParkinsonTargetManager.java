@@ -70,7 +70,7 @@ public class ThighExtensionStudyParkinsonTargetManager {
 
     }
 
-    public boolean onPTEAngleDetected(double angle, String nameOfIMU, int sampleNumber, String feedbackType, ParkinsonThighExtensionStudyTrial trial){
+    public boolean onPTEAngleDetected(double angle, String nameOfIMU, int sampleNumber, String feedbackType, ParkinsonThighExtensionStudyTrial trial, boolean allowFeedback){
 
         boolean feedbackGiven = false;
         boolean targetMet;
@@ -79,9 +79,18 @@ public class ThighExtensionStudyParkinsonTargetManager {
         boolean isLeft = nameOfIMU.contains("Left");
         double legTarget = isLeft ? leftPeakThighAngleTarget : rightPeakThighAngleTarget;
 
-        //If trial is not null, Log this leg's current target angle to the Thigh Extension Study Trial
+        //If trial is not null, Log this leg's current target angle to the Thigh Extension Study Trial.
+        //Recorded for EVERY detected stride (even during the steady-state warm-up before feedback
+        //begins) so the CSV target column stays aligned with the PTE column.
         if(trial != null){
             trial.appendToGaitParameterArrayList(nameOfIMU, "TargetAngle", legTarget);
+        }
+
+        //During the steady-state warm-up, do NOT give feedback or advance this leg's target-
+        //progression window. This keeps feedback behavior identical to before (feedback only after
+        //warm-up), per leg.
+        if(!allowFeedback){
+            return false;
         }
 
         //Check to see if the angle doesn't meet this leg's target angle (not negative enough)
