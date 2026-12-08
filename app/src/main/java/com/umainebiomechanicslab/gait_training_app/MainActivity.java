@@ -11,12 +11,14 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 
 import com.umainebiomechanicslab.gait_training_app.studymanagers.Aim2ThighExtensionStudyManager;
+import com.umainebiomechanicslab.gait_training_app.studymanagers.ParkinsonThighExtensionStudyManager;
 import com.umainebiomechanicslab.gait_training_app.studymanagers.ArmAngleStudyManager;
 import com.umainebiomechanicslab.gait_training_app.studymanagers.OptimizedThighExtensionStudyManager;
 import com.umainebiomechanicslab.gait_training_app.studymanagers.OriginalThighExtensionStudyManager;
 import com.umainebiomechanicslab.gait_training_app.studymanagers.RecordIMUDataManager;
 import com.umainebiomechanicslab.gait_training_app.studymanagers.TestHapticCellsManager;
 import com.umainebiomechanicslab.gait_training_app.userinterfaces.Aim2ThighExtensionStudyUI;
+import com.umainebiomechanicslab.gait_training_app.userinterfaces.ParkinsonThighExtensionStudyUI;
 import com.umainebiomechanicslab.gait_training_app.userinterfaces.ArmAngleStudyUI;
 import com.umainebiomechanicslab.gait_training_app.userinterfaces.ExperimenterMenuUI;
 import com.umainebiomechanicslab.gait_training_app.userinterfaces.IMURecordingPageUI;
@@ -59,11 +61,12 @@ public class MainActivity extends AppCompatActivity {
         //Instantiate UI Objects
         TestHapticCellsUI testHapticCellsUI = new TestHapticCellsUI(this, R.id.test_haptic_cells_page);
         Aim2ThighExtensionStudyUI aim2ThighExtensionStudyUI = new Aim2ThighExtensionStudyUI(this, R.id.aim2_thigh_extension_study_trial_page, logPopupWindowUI, fileManager, loadingWindowUI);
+        ParkinsonThighExtensionStudyUI parkinsonThighExtensionStudyUI = new ParkinsonThighExtensionStudyUI(this, R.id.parkinson_thigh_extension_study_trial_page, logPopupWindowUI, fileManager, loadingWindowUI);
         ArmAngleStudyUI armAngleStudyUI = new ArmAngleStudyUI(this, R.id.arm_angle_feedback_study_trial_page, logPopupWindowUI, fileManager);
         OptimizedThighExtensionStudyUI optimizedThighExtensionStudyUI = new OptimizedThighExtensionStudyUI(this, R.id.optimized_thigh_extension_study_trial_page, logPopupWindowUI, fileManager);
         OriginalThighExtensionStudyUI originalThighExtensionStudyUI = new OriginalThighExtensionStudyUI(this, R.id.original_thigh_extension_study_trial_page, logPopupWindowUI, fileManager);
         IMURecordingPageUI imuRecordingPageUI = new IMURecordingPageUI(this, R.id.imu_recording_page, logPopupWindowUI, fileManager);
-        ExperimenterMenuUI experimenterMenuUI = new ExperimenterMenuUI(this, R.id.experimenter_menu, imuRecordingPageUI, testHapticCellsUI, originalThighExtensionStudyUI, optimizedThighExtensionStudyUI, armAngleStudyUI, aim2ThighExtensionStudyUI);
+        ExperimenterMenuUI experimenterMenuUI = new ExperimenterMenuUI(this, R.id.experimenter_menu, imuRecordingPageUI, testHapticCellsUI, originalThighExtensionStudyUI, optimizedThighExtensionStudyUI, armAngleStudyUI, aim2ThighExtensionStudyUI, parkinsonThighExtensionStudyUI);
         ParticipantMenuUI participantMenuUI = new ParticipantMenuUI(this, R.id.participant_menu);
         StartPageUI startPageUI = new StartPageUI(this, R.id.start_page, experimenterMenuUI, participantMenuUI);
 
@@ -79,6 +82,7 @@ public class MainActivity extends AppCompatActivity {
         //Instantiate Trial Manager Objects
         ArmAngleStudyManager armAngleStudyManager = new ArmAngleStudyManager(armAngleStudyUI, experimenterMenuUI, loadingWindowUI, this, fileManager);
         Aim2ThighExtensionStudyManager aim2ThighExtensionStudyManager = new Aim2ThighExtensionStudyManager(aim2ThighExtensionStudyUI, experimenterMenuUI, loadingWindowUI, this, fileManager);
+        ParkinsonThighExtensionStudyManager parkinsonThighExtensionStudyManager = new ParkinsonThighExtensionStudyManager(parkinsonThighExtensionStudyUI, experimenterMenuUI, loadingWindowUI, this, fileManager);
         TestHapticCellsManager testHapticCellsManager = new TestHapticCellsManager(testHapticCellsUI, experimenterMenuUI, loadingWindowUI, fileManager);
         RecordIMUDataManager recordIMUDataManager = new RecordIMUDataManager(imuRecordingPageUI, this, fileManager);
         OptimizedThighExtensionStudyManager optimizedThighExtensionStudyManager = new OptimizedThighExtensionStudyManager(optimizedThighExtensionStudyUI, experimenterMenuUI, loadingWindowUI, this, fileManager);
@@ -92,6 +96,7 @@ public class MainActivity extends AppCompatActivity {
         originalThighExtensionStudyUI.linkIMUManager(originalThighExtensionStudyManager);
         armAngleStudyUI.linkIMUManager(armAngleStudyManager);
         aim2ThighExtensionStudyUI.linkIMUManager(aim2ThighExtensionStudyManager);
+        parkinsonThighExtensionStudyUI.linkIMUManager(parkinsonThighExtensionStudyManager);
 
         //Show Start Page
         startPageUI.showPage();
