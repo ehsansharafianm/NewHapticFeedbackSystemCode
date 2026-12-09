@@ -28,6 +28,8 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
 
     private final double[] last5Angles;
     private double trialAngleSumForAverage;
+    private double trialAngleSumAllSteps;
+    private boolean trialAverageFinalized;
     private int lastPeakSample;
     private int stepCounter;
     private double mostRecentPeakThighAngle;
@@ -46,6 +48,8 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
         last5Angles = new double[5];
 
         trialAngleSumForAverage = 0;
+        trialAngleSumAllSteps = 0;
+        trialAverageFinalized = false;
         lastPeakSample = 0;
         stepCounter = 0;
         mostRecentPeakThighAngle = 0;
@@ -95,6 +99,8 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
     public void startTrial(String trialName, String timeStamp, Trial trial, int trialDurationMin, boolean logData) {
 
         trialAngleSumForAverage = 0;
+        trialAngleSumAllSteps = 0;
+        trialAverageFinalized = false;
         lastPeakSample = 0;
         stepCounter = 0;
 
@@ -109,6 +115,64 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
          * */
         super.startTrial(trialName, timeStamp, trial, trialDurationMin, logData);
 
+    }
+
+    /*
+     * Compute and store this trial's average peak thigh-extension angle and step count on the
+     * Trial object, write them to the log, and mark the IMU output "DONE". Called both when a
+     * trial reaches its full duration and when it is stopped early (see stopTrial), so a trial
+     * ended before its timer completes - e.g. a baseline the experimenter stops before 2 minutes
+     * - still produces an average the target can be generated from. Idempotent: does nothing if
+     * the average was already finalized or if this is a non-recording trial.
+     */
+    private void finalizeTrialAverage() {
+
+        if (trialAverageFinalized) {
+            return;
+        }
+
+        //Testing / Familiarization trials have no Trial object to record into.
+        if (thighExtensionStudyTrial == null) {
+            return;
+        }
+
+        double peakThighAngleAverage;
+        int steadyStateSteps = stepCounter - NUMBER_OF_CYCLES_UNTIL_STEADY_STATE;
+
+        if (steadyStateSteps > 0) {
+            //Normal case: average only the steady-state strides (warm-up strides excluded).
+            peakThighAngleAverage = trialAngleSumForAverage / steadyStateSteps;
+        } else if (stepCounter > 0) {
+            //Trial was stopped before the steady-state warm-up finished (e.g. a short baseline).
+            //Fall back to averaging every detected stride so a target can still be computed.
+            peakThighAngleAverage = trialAngleSumAllSteps / stepCounter;
+        } else {
+            //No strides were detected at all.
+            peakThighAngleAverage = 0;
+        }
+
+        fileManager.writeToLogFile(String.format(Locale.US, "%s %s Angle Average: %.3f", nameOfIMU, trialName, peakThighAngleAverage));
+        fileManager.writeToLogFile(nameOfIMU + " " + trialName + " Steps Taken: " + stepCounter);
+
+        thighExtensionStudyTrial.updateCompletedTrialData(nameOfIMU, "PTE", peakThighAngleAverage);
+        thighExtensionStudyTrial.updateCompletedTrialData(nameOfIMU, "PTECycleCount", stepCounter);
+
+        thighExtensionStudyUI.updateIMUDataOutput(nameOfIMU, "DONE");
+
+        trialAverageFinalized = true;
+    }
+
+    @Override
+    public FileManager.DotLogFile stopTrial(boolean logData) {
+
+        //Finalize the trial average now, so a trial stopped before its full duration (e.g. a
+        //baseline ended early) still records an average and can produce a target. No-op if the
+        //full-duration completion path already finalized it.
+        synchronized (sampleCounterLock) {
+            finalizeTrialAverage();
+        }
+
+        return super.stopTrial(logData);
     }
 
     @Override
@@ -223,6 +287,10 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
                             //Record every PTE for the per-stride CSV, from the first detected stride
                             thighExtensionStudyTrial.appendToGaitParameterArrayList(nameOfIMU, "PTE", mostRecentPeakThighAngle);
 
+                            //Accumulate every stride so a trial stopped before steady state can
+                            //still be averaged (fallback used by finalizeTrialAverage).
+                            trialAngleSumAllSteps += mostRecentPeakThighAngle;
+
                             //Only steady-state strides count toward the trial average (unchanged, so
                             //the baseline-derived target is not affected)
                             if (stepCounter > NUMBER_OF_CYCLES_UNTIL_STEADY_STATE) {
@@ -243,19 +311,9 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
                     //If we have reached the set trial duration, complete necessary UI and Trial Manager functions to complete trial
                     else if (sampleCounter == (outputFrequency * 60 * trialDurationMin) + 1) {
 
-                        //Calculate the average PTE Angle for the trial
-                        double peakThighAngleAverage = (trialAngleSumForAverage / (stepCounter - NUMBER_OF_CYCLES_UNTIL_STEADY_STATE));
-
-                        //Write the average PTE Angle and number of PTEs to the log file
-                        fileManager.writeToLogFile(String.format(Locale.US, "%s %s Angle Average: %.3f", nameOfIMU, trialName, peakThighAngleAverage));
-                        fileManager.writeToLogFile(nameOfIMU + " " + trialName + " Steps Taken: " + stepCounter);
-
-                        //Update the completed trial data in the Trial Manager
-                        thighExtensionStudyTrial.updateCompletedTrialData(nameOfIMU, "PTE", peakThighAngleAverage);
-                        thighExtensionStudyTrial.updateCompletedTrialData(nameOfIMU, "PTECycleCount", stepCounter);
-
-                        //Update the User Interface to show that the trial is complete
-                        thighExtensionStudyUI.updateIMUDataOutput(nameOfIMU, "DONE");
+                        //Trial reached its full duration: finalize the average PTE and mark it
+                        //complete. Early stops run the same path through stopTrial.
+                        finalizeTrialAverage();
                     }
                     break;
 
@@ -341,6 +399,10 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
                             //Record every PTE for the per-stride CSV, from the first detected stride
                             thighExtensionStudyTrial.appendToGaitParameterArrayList(nameOfIMU, "PTE", mostRecentPeakThighAngle);
 
+                            //Accumulate every stride so a trial stopped before steady state can
+                            //still be averaged (fallback used by finalizeTrialAverage).
+                            trialAngleSumAllSteps += mostRecentPeakThighAngle;
+
                             //Only steady-state strides count toward the trial average (unchanged)
                             if (stepCounter > NUMBER_OF_CYCLES_UNTIL_STEADY_STATE) {
                                 trialAngleSumForAverage += mostRecentPeakThighAngle;
@@ -373,19 +435,9 @@ public class StreamingIMUWithThighAlgorithmForAim2ThighExtensionStudy extends St
                     //If we have reached the set trial duration, complete necessary UI and Trial Manager functions to complete trial
                     else if (sampleCounter == (outputFrequency * 60 * trialDurationMin) + 1) {
 
-                        //Calculate the average PTE Angle for the trial
-                        double peakThighAngleAverage = (trialAngleSumForAverage / (stepCounter - NUMBER_OF_CYCLES_UNTIL_STEADY_STATE));
-
-                        //Write the average PTE Angle and number of PTEs to the log file
-                        fileManager.writeToLogFile(String.format(Locale.US, "%s %s Angle Average: %.3f", nameOfIMU, trialName, peakThighAngleAverage));
-                        fileManager.writeToLogFile(nameOfIMU + " " + trialName + " Steps Taken: " + stepCounter);
-
-                        //Update the completed trial data in the Trial Manager
-                        thighExtensionStudyTrial.updateCompletedTrialData(nameOfIMU, "PTE", peakThighAngleAverage);
-                        thighExtensionStudyTrial.updateCompletedTrialData(nameOfIMU, "PTECycleCount", stepCounter);
-
-                        //Update the User Interface to show that the trial is complete
-                        thighExtensionStudyUI.updateIMUDataOutput(nameOfIMU, "DONE");
+                        //Trial reached its full duration: finalize the average PTE and mark it
+                        //complete. Early stops run the same path through stopTrial.
+                        finalizeTrialAverage();
                     }
                     break;
             }

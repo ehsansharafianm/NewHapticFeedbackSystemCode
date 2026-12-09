@@ -78,7 +78,19 @@ public class UDPListenerThread extends Thread {
 
             @Override
             public void onLoadingPageCancelled() {
-                experimenterMenuUI.showPage();
+
+                //Return to the page the haptic-module search was launched from, so cancelling the
+                //connection keeps the user on the current study/page instead of kicking them back
+                //to the main experimenter menu.
+                if (userInterfaceWithIMU != null) {
+                    userInterfaceWithIMU.showPage();
+                }
+                else if (testHapticCellsUI != null) {
+                    testHapticCellsUI.showPage();
+                }
+                else {
+                    experimenterMenuUI.showPage();
+                }
 
                 stopUDPThread();
             }
