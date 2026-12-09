@@ -800,7 +800,7 @@ public class ParkinsonThighExtensionStudyUI extends UserInterfaceWithRecordingIM
 
             if(fileManager.isUserSignedIn()) {
                 Log.d(TAG, "User is signed in, proceeding with upload");
-                fileManager.uploadFilesToFirebaseCloudStorage(this);
+                fileManager.uploadFilesToFirebaseCloudStorage(this, "Parkinson Study Trial Files");
             } else {
                 Log.d(TAG, "User not signed in, initiating sign-in");
                 textPopUp("Please sign in with Google first");
@@ -1200,7 +1200,7 @@ public class ParkinsonThighExtensionStudyUI extends UserInterfaceWithRecordingIM
         activity.runOnUiThread(() -> {
             if (fileManager.isUserSignedIn()) {
                 textPopUp("Export complete. Uploading data to cloud...");
-                fileManager.uploadFilesToFirebaseCloudStorage(this);
+                fileManager.uploadFilesToFirebaseCloudStorage(this, "Parkinson Study Trial Files");
             } else {
                 textPopUp("Export complete. Please sign in with Google, then press Upload.");
                 fileManager.signIn();

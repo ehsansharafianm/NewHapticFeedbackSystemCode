@@ -453,6 +453,17 @@ public class FileManager{
 
     }*/
     public void uploadFilesToFirebaseCloudStorage(UserInterface userInterfaceCalledFrom) {
+        //Default cloud study folder. Keeps every existing study uploading to the original
+        //location unless a study passes its own folder (see the overload below).
+        uploadFilesToFirebaseCloudStorage(userInterfaceCalledFrom, "Colby Walking Study Trial Files");
+    }
+
+    /*
+     * Upload this session's recorded files to Firebase, placing them under a per-study top-level
+     * folder (cloudStudyFolder) so different studies can be kept separate in cloud storage, e.g.
+     * "Colby Walking Study Trial Files" for Aim 2 and "Parkinson Study Trial Files" for Parkinson.
+     */
+    public void uploadFilesToFirebaseCloudStorage(UserInterface userInterfaceCalledFrom, String cloudStudyFolder) {
 
         // --- FIX 1: PREVENT CRASH BY CHECKING FOR A VALID USER ---
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
@@ -513,7 +524,7 @@ public class FileManager{
             // Determine the correct subfolder for the file
             String cloudSubFolder = fileName.endsWith(".csv") ? "/Movella Dot Data Logs/" : "/Log Text Files/";
 
-            StorageReference fileReference = storageReference.child("userFiles/" + uid + "/Colby Walking Study Trial Files/" + folderName + cloudSubFolder + fileName);
+            StorageReference fileReference = storageReference.child("userFiles/" + uid + "/" + cloudStudyFolder + "/" + folderName + cloudSubFolder + fileName);
             UploadTask uploadTask = fileReference.putFile(fileUri);
 
             uploadTask.addOnSuccessListener(taskSnapshot -> {
